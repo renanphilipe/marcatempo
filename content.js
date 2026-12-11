@@ -89,27 +89,79 @@
     return null;
   }
 
-  async function fetchPlayerResponse() {
+  function getVideoId() {
+    return new URLSearchParams(window.location.search).get("v") || "";
+  }
+
+  function extractApiKeyFromHtml(html) {
+    const match = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/);
+    return match ? match[1] : null;
+  }
+
+  async function fetchInnertubePlayer(videoId, apiKey) {
+    if (!videoId || !apiKey) return null;
+    try {
+      const res = await fetch(
+        `https://www.youtube.com/youtubei/v1/player?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            videoId,
+            context: {
+              client: {
+                clientName: "ANDROID",
+                clientVersion: "20.10.38",
+                hl: "pt",
+                gl: "BR",
+              },
+            },
+          }),
+        }
+      );
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async function fetchPlayerContext() {
+    let playerResponse = null;
+    let apiKey = null;
+
     // Busca o HTML atual da página para garantir dados atualizados mesmo após navegação SPA no YouTube
     try {
       const res = await fetch(window.location.href, { credentials: "include" });
       if (res.ok) {
         const html = await res.text();
-        const parsed = extractJsonObjectAfter(html, "ytInitialPlayerResponse =");
-        if (parsed) return parsed;
+        apiKey = extractApiKeyFromHtml(html);
+        playerResponse =
+          extractJsonObjectAfter(html, "ytInitialPlayerResponse =") ||
+          extractJsonObjectAfter(html, "ytInitialPlayerResponse=");
       }
     } catch {
       // Ignora e tenta ler dos scripts da página
     }
 
-    for (const script of document.scripts) {
-      if (script.textContent && script.textContent.includes("ytInitialPlayerResponse =")) {
-        const parsed = extractJsonObjectAfter(script.textContent, "ytInitialPlayerResponse =");
-        if (parsed) return parsed;
+    if (!playerResponse || !apiKey) {
+      for (const script of document.scripts) {
+        const content = script.textContent || "";
+        if (!apiKey && content.includes("INNERTUBE_API_KEY")) {
+          apiKey = extractApiKeyFromHtml(content);
+        }
+        if (!playerResponse && content.includes("ytInitialPlayerResponse")) {
+          playerResponse =
+            extractJsonObjectAfter(content, "ytInitialPlayerResponse =") ||
+            extractJsonObjectAfter(content, "ytInitialPlayerResponse=");
+        }
+        if (playerResponse && apiKey) break;
       }
     }
 
-    return null;
+    return { playerResponse, apiKey };
   }
 
   function pickCaptionTrack(tracks) {
@@ -141,23 +193,26 @@
       const url = new URL(track.baseUrl);
       url.searchParams.set("fmt", "json3");
 
-      const res = await fetch(url.toString());
+      const res = await fetch(url.toString(), { credentials: "include" });
       if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data?.events)) {
-          const lines = [];
-          for (const ev of data.events) {
-            if (!Array.isArray(ev.segs)) continue;
-            const text = ev.segs
-              .map((s) => s.utf8 || "")
-              .join("")
-              .replace(/\s+/g, " ")
-              .trim();
-            if (!text) continue;
-            const startSec = (ev.tStartMs || 0) / 1000;
-            lines.push(`[${formatTimestamp(startSec)}] ${text}`);
+        const raw = await res.text();
+        if (raw && raw.trim().startsWith("{")) {
+          const data = JSON.parse(raw);
+          if (Array.isArray(data?.events)) {
+            const lines = [];
+            for (const ev of data.events) {
+              if (!Array.isArray(ev.segs)) continue;
+              const text = ev.segs
+                .map((s) => s.utf8 || "")
+                .join("")
+                .replace(/\s+/g, " ")
+                .trim();
+              if (!text) continue;
+              const startSec = (ev.tStartMs || 0) / 1000;
+              lines.push(`[${formatTimestamp(startSec)}] ${text}`);
+            }
+            if (lines.length > 0) return lines.join("\n");
           }
-          if (lines.length > 0) return lines.join("\n");
         }
       }
     } catch {
@@ -165,14 +220,21 @@
     }
 
     try {
-      const res = await fetch(track.baseUrl);
+      const res = await fetch(track.baseUrl, { credentials: "include" });
       if (!res.ok) return "";
       const xmlText = await res.text();
+      if (!xmlText || !xmlText.trim()) return "";
       const doc = new DOMParser().parseFromString(xmlText, "text/xml");
-      const nodes = Array.from(doc.querySelectorAll("text"));
+      const nodes = Array.from(doc.querySelectorAll("text, p"));
       const lines = nodes
         .map((node) => {
-          const start = parseFloat(node.getAttribute("start") || "0");
+          const startAttr = node.getAttribute("start");
+          const tAttr = node.getAttribute("t");
+          const start = startAttr
+            ? parseFloat(startAttr)
+            : tAttr
+              ? parseFloat(tAttr) / 1000
+              : 0;
           const text = (node.textContent || "").replace(/\s+/g, " ").trim();
           return text ? `[${formatTimestamp(start)}] ${text}` : "";
         })
@@ -183,31 +245,88 @@
     }
   }
 
+  function findTranscriptButton() {
+    const bySelector = document.querySelector(
+      'ytd-video-description-transcript-section-renderer button, button[aria-label*="transcrição" i], button[aria-label*="transcript" i]'
+    );
+    if (bySelector) return bySelector;
+
+    const buttons = Array.from(document.querySelectorAll("button, tp-yt-paper-button"));
+    return (
+      buttons.find((btn) => {
+        const label = (btn.textContent || btn.getAttribute("aria-label") || "")
+          .trim()
+          .toLowerCase();
+        return (
+          label.includes("mostrar transcrição") ||
+          label.includes("show transcript")
+        );
+      }) || null
+    );
+  }
+
+  function readTranscriptSegmentsFromDom() {
+    const classicSegments = document.querySelectorAll("ytd-transcript-segment-renderer");
+    if (classicSegments.length > 0) {
+      const lines = [];
+      classicSegments.forEach((seg) => {
+        const time = seg.querySelector(".segment-timestamp")?.textContent?.trim();
+        const text = seg.querySelector(".segment-text")?.textContent?.replace(/\s+/g, " ").trim();
+        if (time && text) {
+          lines.push(`[${time}] ${text}`);
+        }
+      });
+      if (lines.length > 0) return lines.join("\n");
+    }
+
+    const modernSegments = document.querySelectorAll("transcript-segment-view-model");
+    if (modernSegments.length > 0) {
+      const lines = [];
+      modernSegments.forEach((seg) => {
+        const time = seg
+          .querySelector('[class*="Timestamp" i], .ytwTranscriptSegmentViewModelTimestamp')
+          ?.textContent?.trim();
+        const text = seg
+          .querySelector('yt-core-attributed-string, [class*="Text" i], span[role="text"]')
+          ?.textContent?.replace(/\s+/g, " ")
+          .trim();
+        if (time && text) {
+          lines.push(`[${time}] ${text}`);
+        }
+      });
+      if (lines.length > 0) return lines.join("\n");
+    }
+
+    return "";
+  }
+
   async function extractTranscriptFromDom() {
-    let segments = document.querySelectorAll("ytd-transcript-segment-renderer");
-    if (segments.length === 0) {
-      const transcriptBtn = document.querySelector(
-        'ytd-video-description-transcript-section-renderer button, button[aria-label*="transcrição" i], button[aria-label*="transcript" i]'
+    let result = readTranscriptSegmentsFromDom();
+    if (result) return result;
+
+    let transcriptBtn = findTranscriptButton();
+    if (!transcriptBtn) {
+      const expandBtn = document.querySelector(
+        "#description-inline-expander #expand, tp-yt-paper-button#expand"
       );
-      if (transcriptBtn) {
-        transcriptBtn.click();
-        await waitForElement("ytd-transcript-segment-renderer", 5000);
-        segments = document.querySelectorAll("ytd-transcript-segment-renderer");
+      if (expandBtn) {
+        expandBtn.click();
+        await sleep(600);
+        transcriptBtn = findTranscriptButton();
       }
     }
 
-    if (segments.length === 0) return "";
+    if (transcriptBtn) {
+      transcriptBtn.click();
+      await waitForElement(
+        "ytd-transcript-segment-renderer, transcript-segment-view-model",
+        7000
+      );
+      await sleep(400);
+      result = readTranscriptSegmentsFromDom();
+    }
 
-    const lines = [];
-    segments.forEach((seg) => {
-      const time = seg.querySelector(".segment-timestamp")?.textContent?.trim();
-      const text = seg.querySelector(".segment-text")?.textContent?.replace(/\s+/g, " ").trim();
-      if (time && text) {
-        lines.push(`[${time}] ${text}`);
-      }
-    });
-
-    return lines.join("\n");
+    return result;
   }
 
   function extractTitle(playerResponse) {
@@ -235,7 +354,7 @@
   }
 
   async function handleExtractVideoData() {
-    const playerResponse = await fetchPlayerResponse();
+    const { playerResponse, apiKey } = await fetchPlayerContext();
     const title = extractTitle(playerResponse);
     const description = extractDescription(playerResponse);
 
@@ -245,9 +364,17 @@
       Number(playerResponse?.videoDetails?.lengthSeconds || 0);
 
     let transcript = "";
-    const tracks = playerResponse?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
-    if (tracks?.length) {
-      transcript = await fetchTranscriptFromTracks(tracks);
+    const webTracks = playerResponse?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+    if (webTracks?.length) {
+      transcript = await fetchTranscriptFromTracks(webTracks);
+    }
+
+    if (!transcript) {
+      const androidPlayer = await fetchInnertubePlayer(getVideoId(), apiKey);
+      const androidTracks = androidPlayer?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+      if (androidTracks?.length) {
+        transcript = await fetchTranscriptFromTracks(androidTracks);
+      }
     }
 
     if (!transcript) {

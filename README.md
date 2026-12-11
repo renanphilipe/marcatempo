@@ -5,7 +5,7 @@ Extensão do Google Chrome (Manifest V3) para gerar e publicar automaticamente c
 ## Funcionalidades
 
 - **Extração automática de contexto:** coleta título, descrição, duração e transcrição/legendas disponíveis do vídeo ativo no YouTube (`https://www.youtube.com/watch*`).
-- **Geração de capítulos com IA:** utiliza a API do Google Gemini (`gemini-2.5-flash`) para estruturar capítulos em ordem cronológica a partir de `00:00`.
+- **Geração de capítulos com IA:** utiliza a API do Google Gemini (`gemini-3.5-flash-lite`) para estruturar capítulos em ordem cronológica a partir de `00:00`.
 - **Publicação automática nos comentários:** preenche e envia o comentário diretamente na seção de comentários do vídeo (quando o usuário está autenticado no YouTube).
 - **Acompanhamento em tempo real:** exibe no popup cada etapa do processo (*Extraindo transcrição do vídeo...*, *Gerando capítulos com IA...*, *Publicando comentário no YouTube...*, *Concluído!*), além de pré-visualização com botão para copiar.
 - **Armazenamento local seguro:** a chave de API do Gemini é salva exclusivamente no navegador via `chrome.storage.local`.

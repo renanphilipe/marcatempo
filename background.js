@@ -1,5 +1,5 @@
 const STORAGE_KEY = "geminiApiKey";
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const MAX_TRANSCRIPT_CHARS = 120000;
 
 function notifyPopup(step, state, text) {
