@@ -221,3 +221,54 @@ input:focus {
 .footer a:hover {
   text-decoration: underline;
 }
+
+.estimate-card {
+  margin-top: 18px;
+}
+
+.estimate-highlight {
+  background-color: #141414;
+  border: 1px solid #2e2e2e;
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 0.88rem;
+  margin-bottom: 16px;
+}
+
+.estimate-highlight strong {
+  color: #ffffff;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.estimate-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.estimate-table th,
+.estimate-table td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.estimate-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.estimate-table tr:last-child td {
+  border-bottom: none;
+}
+
+.estimate-table code {
+  background: #262626;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.78rem;
+}

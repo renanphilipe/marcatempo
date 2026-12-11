@@ -17,8 +17,11 @@ const stepsList = document.getElementById("stepsList");
 const previewBox = document.getElementById("previewBox");
 const chaptersPreview = document.getElementById("chaptersPreview");
 const copyBtn = document.getElementById("copyBtn");
+const videoTitleBanner = document.getElementById("videoTitleBanner");
+const videoTitleText = document.getElementById("videoTitleText");
 
 let activeTabId = null;
+let activeVideoTitle = "";
 
 settingsBtn.addEventListener("click", () => {
   chrome.runtime.openOptionsPage();
@@ -78,6 +81,7 @@ async function initPopup() {
     }
 
     activeTabId = tab.id;
+    activeVideoTitle = (tab.title || "").replace(/\s*-\s*YouTube$/, "").trim();
 
     const storage = await chrome.storage.local.get(STORAGE_KEYS);
     const hasApiKey = Boolean((storage.llmApiKey || storage.geminiApiKey || "").trim());
@@ -111,6 +115,11 @@ chrome.runtime.onMessage.addListener((message) => {
 generateBtn.addEventListener("click", async () => {
   if (!activeTabId) return;
 
+  if (activeVideoTitle) {
+    videoTitleText.textContent = activeVideoTitle;
+    videoTitleBanner.hidden = false;
+  }
+
   generateBtn.disabled = true;
   generateBtnText.textContent = "Processando...";
   previewBox.hidden = true;
@@ -137,7 +146,7 @@ generateBtn.addEventListener("click", async () => {
     console.error("MarcaTempo popup send error:", error);
   } finally {
     generateBtn.disabled = false;
-    generateBtnText.textContent = "Gerar e Comentar Capítulos";
+    generateBtnText.textContent = "Gerar e Comentar Tempos";
   }
 });
 

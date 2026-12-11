@@ -10,8 +10,8 @@ const DEFAULT_MODELS = {
   gemini: "gemini-3.5-flash-lite",
   openai: "gpt-4o-mini",
   anthropic: "claude-3-5-haiku-latest",
-  groq: "llama-3.3-70b-versatile",
-  openrouter: "google/gemini-2.5-flash",
+  groq: "openai/gpt-oss-120b",
+  openrouter: "google/gemini-2.5-flash:free",
   custom: "deepseek-chat",
 };
 
@@ -80,8 +80,9 @@ function buildChapterPrompt(videoData) {
     "1. O primeiro capítulo deve começar exatamente em 00:00 (ou 00:00:00 se o vídeo tiver 1 hora ou mais).",
     "2. Todos os timestamps devem estar em ordem cronológica crescente e NUNCA ultrapassar a duração total do vídeo.",
     "3. Use o formato padrão do YouTube: `MM:SS Título do Capítulo` (ou `HH:MM:SS Título do Capítulo`).",
-    "4. Crie títulos objetivos, fiéis ao conteúdo da transcrição, sem inventar partes inexistentes.",
-    "5. Responda APENAS com o texto pronto para ser publicado como comentário no YouTube (pode incluir um cabeçalho curto como `📌 MarcaTempos:` na primeira linha).",
+    "4. Gere o MÁXIMO possível de marcações de tempo que façam sentido real: divida em capítulos e subtópicos detalhados a cada mudança de assunto, seção, capítulo de livro, exemplo ou tópico relevante, cobrindo TODO o vídeo do início ao fim sem resumir blocos longos em poucos itens.",
+    "5. Crie títulos objetivos e fiéis ao conteúdo da transcrição, sem inventar partes inexistentes.",
+    "6. Responda APENAS com o texto pronto para ser publicado como comentário no YouTube (pode incluir um cabeçalho curto como `📌 MarcaTempos:` na primeira linha).",
     "",
     `Título do vídeo: ${title || "Não informado"}`,
     `Duração total: ${durationFormatted}`,
@@ -104,7 +105,10 @@ async function callGemini(apiKey, model, prompt) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.3 },
+      generationConfig: {
+        temperature: 0.3,
+        maxOutputTokens: 8192,
+      },
     }),
   });
 
@@ -132,7 +136,7 @@ async function callAnthropic(apiKey, model, prompt) {
     },
     body: JSON.stringify({
       model,
-      max_tokens: 2048,
+      max_tokens: 8192,
       temperature: 0.3,
       messages: [{ role: "user", content: prompt }],
     }),
@@ -164,6 +168,7 @@ async function callOpenAICompatible(endpoint, apiKey, model, prompt) {
     body: JSON.stringify({
       model,
       temperature: 0.3,
+      max_tokens: 8192,
       messages: [{ role: "user", content: prompt }],
     }),
   });

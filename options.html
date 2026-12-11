@@ -88,6 +88,54 @@
       <div id="statusMessage" class="status" role="status" aria-live="polite" hidden></div>
     </section>
 
+    <section class="card estimate-card">
+      <h2>Estimativa de Uso Gratuito (teto de 8.192 tokens de saída)</h2>
+      <p class="description">
+        O teto de saída (<code>8.192 tokens</code>) só consome o que a IA realmente gerar (~500 a 2.000 tokens por vídeo), somado à transcrição enviada (até ~30.000 tokens em vídeos longos).
+      </p>
+
+      <div id="selectedEstimate" class="estimate-highlight"></div>
+
+      <div class="table-wrap">
+        <table class="estimate-table">
+          <thead>
+            <tr>
+              <th>Provedor</th>
+              <th>Cota Gratuita Típica</th>
+              <th>Vídeos/dia (estimado)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Google Gemini</td>
+              <td>~500–1.500 req/dia · ~250k TPM</td>
+              <td>~500 a 1.500</td>
+            </tr>
+            <tr>
+              <td>OpenRouter (<code>:free</code>)</td>
+              <td>50 req/dia (sem recarga) · 1.000 (c/ $10)</td>
+              <td>50 (ou 1.000)</td>
+            </tr>
+            <tr>
+              <td>Groq</td>
+              <td>~100k tokens/dia (TPD) · ~30 RPM</td>
+              <td>~3 a 10 longos (~25 curtos)</td>
+            </tr>
+            <tr>
+              <td>Local (Ollama/LM Studio)</td>
+              <td>Sem limite de API</td>
+              <td>Ilimitado (seu hardware)</td>
+            </tr>
+            <tr>
+              <td>OpenAI / Anthropic</td>
+              <td>Sem plano grátis recorrente</td>
+              <td>Requer créditos</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <footer class="footer">
       <p>
         Dica: no modo <strong>Personalizado</strong> você também pode usar APIs locais como Ollama

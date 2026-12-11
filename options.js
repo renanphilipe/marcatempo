@@ -10,9 +10,24 @@ const DEFAULT_MODELS = {
   gemini: "gemini-3.5-flash-lite",
   openai: "gpt-4o-mini",
   anthropic: "claude-3-5-haiku-latest",
-  groq: "llama-3.3-70b-versatile",
-  openrouter: "google/gemini-2.5-flash",
+  groq: "openai/gpt-oss-120b",
+  openrouter: "google/gemini-2.5-flash:free",
   custom: "deepseek-chat",
+};
+
+const PROVIDER_ESTIMATES = {
+  gemini:
+    "<strong>Google Gemini (Grátis):</strong> cerca de <strong>500 a 1.500 vídeos por dia</strong> no AI Studio gratuito (limite típico de ~250 mil tokens/min; em vídeos de 2h+ aguarde ~1 min entre gerações).",
+  groq:
+    "<strong>Groq (Grátis):</strong> cerca de <strong>3 a 10 vídeos longos/dia</strong> ou <strong>~25 vídeos curtos/dia</strong> (limite típico de ~100 mil tokens/dia no plano gratuito).",
+  openrouter:
+    "<strong>OpenRouter (:free):</strong> até <strong>50 vídeos por dia</strong> em contas sem recarga (ou <strong>1.000/dia</strong> se já tiver comprado $10 em créditos históricos), até 20 req/min.",
+  openai:
+    "<strong>OpenAI:</strong> não possui plano gratuito recorrente na API — o uso é descontado dos créditos pré-pagos conforme os tokens consumidos.",
+  anthropic:
+    "<strong>Anthropic (Claude):</strong> não possui plano gratuito recorrente na API — o uso é descontado dos créditos pré-pagos conforme os tokens consumidos.",
+  custom:
+    "<strong>Personalizado / Local:</strong> se usar <strong>Ollama ou LM Studio</strong> localmente, as gerações são <strong>ilimitadas</strong>. Para APIs externas compatíveis com OpenAI, depende da cota do provedor.",
 };
 
 const form = document.getElementById("optionsForm");
@@ -24,6 +39,7 @@ const apiKeyInput = document.getElementById("apiKeyInput");
 const toggleVisibilityBtn = document.getElementById("toggleVisibilityBtn");
 const clearBtn = document.getElementById("clearBtn");
 const statusMessage = document.getElementById("statusMessage");
+const selectedEstimate = document.getElementById("selectedEstimate");
 
 let statusTimer = null;
 
@@ -43,6 +59,10 @@ function updateProviderUI(resetModel = false) {
   const isCustom = provider === "custom";
   customEndpointGroup.hidden = !isCustom;
   baseUrlInput.required = isCustom;
+
+  if (selectedEstimate) {
+    selectedEstimate.innerHTML = PROVIDER_ESTIMATES[provider] || "";
+  }
 
   if (resetModel || !modelInput.value.trim()) {
     modelInput.value = DEFAULT_MODELS[provider] || "";
