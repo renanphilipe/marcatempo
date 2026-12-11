@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Configurações — MarcaTempo</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <img src="icons/icon48.png" alt="Logo MarcaTempo" class="logo" />
+      <div>
+        <h1>MarcaTempo</h1>
+        <p class="subtitle">Configurações da Extensão</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>Chave de API do Google Gemini</h2>
+      <p class="description">
+        Insira sua chave de API do Gemini para gerar capítulos e marcações de tempo automaticamente.
+        A chave é armazenada localmente no seu navegador (<code>chrome.storage.local</code>) e nunca é compartilhada.
+      </p>
+
+      <form id="optionsForm" autocomplete="off">
+        <label for="apiKeyInput" class="label">Chave de API do Gemini</label>
+        <div class="input-group">
+          <input
+            type="password"
+            id="apiKeyInput"
+            placeholder="Cole sua chave de API aqui (ex: AIza...)"
+            required
+          />
+          <button
+            type="button"
+            id="toggleVisibilityBtn"
+            class="icon-btn"
+            title="Mostrar ou ocultar chave"
+            aria-label="Mostrar ou ocultar chave"
+          >
+            👁️
+          </button>
+        </div>
+
+        <div class="actions">
+          <button type="submit" id="saveBtn" class="btn-primary">
+            Salvar Chave
+          </button>
+          <button type="button" id="clearBtn" class="btn-secondary">
+            Limpar
+          </button>
+        </div>
+      </form>
+
+      <div id="statusMessage" class="status" role="status" aria-live="polite" hidden></div>
+    </section>
+
+    <footer class="footer">
+      <p>
+        Não tem uma chave? Obtenha gratuitamente no
+        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">
+          Google AI Studio
+        </a>.
+      </p>
+    </footer>
+  </main>
+
+  <script src="options.js"></script>
+</body>
+</html>

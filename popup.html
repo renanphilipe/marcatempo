@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarcaTempo</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="MarcaTempo" class="brand-icon" />
+        <div>
+          <h1 class="brand-title">MarcaTempo</h1>
+          <span class="brand-tag">Capítulos com IA</span>
+        </div>
+      </div>
+      <button
+        id="settingsBtn"
+        class="gear-btn"
+        title="Configurações"
+        aria-label="Abrir configurações"
+      >
+        ⚙️
+      </button>
+    </header>
+
+    <main class="content">
+      <p id="pageNotice" class="notice" hidden></p>
+
+      <button id="generateBtn" class="btn-generate" disabled>
+        <span class="btn-icon">▶</span>
+        <span id="generateBtnText">Gerar e Comentar Capítulos</span>
+      </button>
+
+      <section id="statusBox" class="status-box" aria-live="polite" hidden>
+        <div class="status-header">
+          <span id="statusIndicator" class="spinner"></span>
+          <span id="statusText" class="status-text">Aguardando...</span>
+        </div>
+        <ul id="stepsList" class="steps-list">
+          <li data-step="extract">Extraindo transcrição do vídeo...</li>
+          <li data-step="generate">Gerando capítulos com IA...</li>
+          <li data-step="comment">Publicando comentário no YouTube...</li>
+          <li data-step="done">Concluído!</li>
+        </ul>
+      </section>
+
+      <section id="previewBox" class="preview-box" hidden>
+        <div class="preview-header">
+          <span>Capítulos gerados</span>
+          <button id="copyBtn" class="copy-btn" title="Copiar capítulos">Copiar</button>
+        </div>
+        <pre id="chaptersPreview" class="chapters-preview"></pre>
+      </section>
+    </main>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
