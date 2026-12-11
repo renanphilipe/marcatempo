@@ -88,6 +88,10 @@ body {
   color: #e5e5e5;
 }
 
+.field {
+  margin-bottom: 16px;
+}
+
 .label {
   display: block;
   font-size: 0.875rem;
@@ -99,12 +103,13 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 18px;
 }
 
+select,
 input[type="password"],
-input[type="text"] {
-  flex: 1;
+input[type="text"],
+input[type="url"] {
+  width: 100%;
   background-color: #121212;
   border: 1px solid #383838;
   border-radius: 8px;
@@ -115,6 +120,11 @@ input[type="text"] {
   transition: border-color 0.2s ease;
 }
 
+.input-group input {
+  flex: 1;
+}
+
+select:focus,
 input:focus {
   border-color: var(--accent);
 }

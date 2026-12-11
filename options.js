@@ -1,6 +1,25 @@
-const STORAGE_KEY = "geminiApiKey";
+const STORAGE_KEYS = {
+  provider: "llmProvider",
+  apiKey: "llmApiKey",
+  model: "llmModel",
+  baseUrl: "llmBaseUrl",
+  legacyGeminiKey: "geminiApiKey",
+};
+
+const DEFAULT_MODELS = {
+  gemini: "gemini-3.5-flash-lite",
+  openai: "gpt-4o-mini",
+  anthropic: "claude-3-5-haiku-latest",
+  groq: "llama-3.3-70b-versatile",
+  openrouter: "google/gemini-2.5-flash",
+  custom: "deepseek-chat",
+};
 
 const form = document.getElementById("optionsForm");
+const providerSelect = document.getElementById("providerSelect");
+const modelInput = document.getElementById("modelInput");
+const customEndpointGroup = document.getElementById("customEndpointGroup");
+const baseUrlInput = document.getElementById("baseUrlInput");
 const apiKeyInput = document.getElementById("apiKeyInput");
 const toggleVisibilityBtn = document.getElementById("toggleVisibilityBtn");
 const clearBtn = document.getElementById("clearBtn");
@@ -19,43 +38,90 @@ function showStatus(text, type = "success") {
   }, 4000);
 }
 
-async function loadSavedKey() {
+function updateProviderUI(resetModel = false) {
+  const provider = providerSelect.value;
+  const isCustom = provider === "custom";
+  customEndpointGroup.hidden = !isCustom;
+  baseUrlInput.required = isCustom;
+
+  if (resetModel || !modelInput.value.trim()) {
+    modelInput.value = DEFAULT_MODELS[provider] || "";
+  }
+}
+
+async function loadSavedConfig() {
   try {
-    const result = await chrome.storage.local.get([STORAGE_KEY]);
-    if (result[STORAGE_KEY]) {
-      apiKeyInput.value = result[STORAGE_KEY];
-    }
+    const result = await chrome.storage.local.get(Object.values(STORAGE_KEYS));
+    const provider = result[STORAGE_KEYS.provider] || "gemini";
+    providerSelect.value = DEFAULT_MODELS[provider] ? provider : "gemini";
+
+    const savedKey = result[STORAGE_KEYS.apiKey] || result[STORAGE_KEYS.legacyGeminiKey] || "";
+    apiKeyInput.value = savedKey;
+
+    modelInput.value = result[STORAGE_KEYS.model] || DEFAULT_MODELS[providerSelect.value];
+    baseUrlInput.value = result[STORAGE_KEYS.baseUrl] || "";
+
+    updateProviderUI(false);
   } catch (error) {
-    showStatus("Erro ao carregar a chave salva.", "error");
+    showStatus("Erro ao carregar as configurações salvas.", "error");
     console.error("MarcaTempo options load error:", error);
   }
 }
 
+providerSelect.addEventListener("change", () => {
+  updateProviderUI(true);
+});
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const provider = providerSelect.value;
   const apiKey = apiKeyInput.value.trim();
+  const model = modelInput.value.trim() || DEFAULT_MODELS[provider];
+  const baseUrl = baseUrlInput.value.trim();
 
-  if (!apiKey) {
+  if (provider !== "custom" && !apiKey) {
     showStatus("Por favor, insira uma chave de API válida.", "error");
     return;
   }
 
+  if (provider === "custom" && !baseUrl) {
+    showStatus("Informe a URL do endpoint personalizado.", "error");
+    return;
+  }
+
   try {
-    await chrome.storage.local.set({ [STORAGE_KEY]: apiKey });
-    showStatus("Chave de API salva com sucesso!", "success");
+    const payload = {
+      [STORAGE_KEYS.provider]: provider,
+      [STORAGE_KEYS.apiKey]: apiKey,
+      [STORAGE_KEYS.model]: model,
+      [STORAGE_KEYS.baseUrl]: baseUrl,
+    };
+
+    if (provider === "gemini" && apiKey) {
+      payload[STORAGE_KEYS.legacyGeminiKey] = apiKey;
+    } else {
+      await chrome.storage.local.remove([STORAGE_KEYS.legacyGeminiKey]);
+    }
+
+    await chrome.storage.local.set(payload);
+    showStatus("Configurações e chave de API salvas com sucesso!", "success");
   } catch (error) {
-    showStatus("Não foi possível salvar a chave de API.", "error");
+    showStatus("Não foi possível salvar as configurações.", "error");
     console.error("MarcaTempo options save error:", error);
   }
 });
 
 clearBtn.addEventListener("click", async () => {
   try {
-    await chrome.storage.local.remove([STORAGE_KEY]);
+    await chrome.storage.local.remove(Object.values(STORAGE_KEYS));
+    providerSelect.value = "gemini";
+    modelInput.value = DEFAULT_MODELS.gemini;
+    baseUrlInput.value = "";
     apiKeyInput.value = "";
-    showStatus("Chave de API removida com sucesso.", "success");
+    updateProviderUI(false);
+    showStatus("Configurações e chave removidas com sucesso.", "success");
   } catch (error) {
-    showStatus("Erro ao remover a chave de API.", "error");
+    showStatus("Erro ao remover as configurações.", "error");
     console.error("MarcaTempo options clear error:", error);
   }
 });
@@ -66,4 +132,4 @@ toggleVisibilityBtn.addEventListener("click", () => {
   toggleVisibilityBtn.textContent = isPassword ? "🙈" : "👁️";
 });
 
-document.addEventListener("DOMContentLoaded", loadSavedKey);
+document.addEventListener("DOMContentLoaded", loadSavedConfig);

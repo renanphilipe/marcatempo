@@ -1,5 +1,26 @@
-const STORAGE_KEY = "geminiApiKey";
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
+const STORAGE_KEYS = [
+  "llmProvider",
+  "llmApiKey",
+  "llmModel",
+  "llmBaseUrl",
+  "geminiApiKey",
+];
+
+const DEFAULT_MODELS = {
+  gemini: "gemini-3.5-flash-lite",
+  openai: "gpt-4o-mini",
+  anthropic: "claude-3-5-haiku-latest",
+  groq: "llama-3.3-70b-versatile",
+  openrouter: "google/gemini-2.5-flash",
+  custom: "deepseek-chat",
+};
+
+const OPENAI_COMPATIBLE_ENDPOINTS = {
+  openai: "https://api.openai.com/v1/chat/completions",
+  groq: "https://api.groq.com/openai/v1/chat/completions",
+  openrouter: "https://openrouter.ai/api/v1/chat/completions",
+};
+
 const MAX_TRANSCRIPT_CHARS = 120000;
 
 function notifyPopup(step, state, text) {
@@ -46,12 +67,12 @@ function truncateTranscript(transcript) {
   return lines.filter((_, idx) => idx % step === 0).join("\n").slice(0, MAX_TRANSCRIPT_CHARS);
 }
 
-async function generateChaptersWithGemini(apiKey, videoData) {
+function buildChapterPrompt(videoData) {
   const { title, description, durationSeconds, transcript } = videoData;
   const durationFormatted = durationSeconds > 0 ? formatDuration(durationSeconds) : "Desconhecida";
   const preparedTranscript = truncateTranscript(transcript);
 
-  const prompt = [
+  return [
     "Você é um assistente especialista em criar capítulos e marcações de tempo (timestamps) para audiobooks e vídeos longos do YouTube.",
     "Analise o título, a descrição e a transcrição com marcações de tempo abaixo e gere uma lista clara, precisa e bem estruturada de capítulos em português (pt-BR).",
     "",
@@ -71,25 +92,19 @@ async function generateChaptersWithGemini(apiKey, videoData) {
   ]
     .filter(Boolean)
     .join("\n");
+}
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(
-    apiKey
-  )}`;
+async function callGemini(apiKey, model, prompt) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const response = await fetch(endpoint, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      contents: [
-        {
-          parts: [{ text: prompt }],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.3,
-      },
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.3 },
     }),
   });
 
@@ -100,10 +115,86 @@ async function generateChaptersWithGemini(apiKey, videoData) {
   }
 
   const data = await response.json();
-  const text = data?.candidates?.[0]?.content?.parts
+  return data?.candidates?.[0]?.content?.parts
     ?.map((p) => p.text || "")
     .join("")
     .trim();
+}
+
+async function callAnthropic(apiKey, model, prompt) {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 2048,
+      temperature: 0.3,
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+
+  if (!response.ok) {
+    const errBody = await response.json().catch(() => ({}));
+    const apiMessage = errBody?.error?.message || `HTTP ${response.status}`;
+    throw new Error(`Erro na API da Anthropic: ${apiMessage}`);
+  }
+
+  const data = await response.json();
+  return data?.content
+    ?.filter((block) => block.type === "text")
+    .map((block) => block.text || "")
+    .join("")
+    .trim();
+}
+
+async function callOpenAICompatible(endpoint, apiKey, model, prompt) {
+  const headers = { "Content-Type": "application/json" };
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model,
+      temperature: 0.3,
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+
+  if (!response.ok) {
+    const errBody = await response.json().catch(() => ({}));
+    const apiMessage = errBody?.error?.message || errBody?.message || `HTTP ${response.status}`;
+    throw new Error(`Erro na API da LLM: ${apiMessage}`);
+  }
+
+  const data = await response.json();
+  return data?.choices?.[0]?.message?.content?.trim();
+}
+
+async function generateChaptersWithLLM(config, videoData) {
+  const { provider, apiKey, model, baseUrl } = config;
+  const prompt = buildChapterPrompt(videoData);
+
+  let text = "";
+  if (provider === "gemini") {
+    text = await callGemini(apiKey, model, prompt);
+  } else if (provider === "anthropic") {
+    text = await callAnthropic(apiKey, model, prompt);
+  } else {
+    const endpoint =
+      provider === "custom" ? baseUrl : OPENAI_COMPATIBLE_ENDPOINTS[provider];
+    if (!endpoint) {
+      throw new Error("URL do endpoint da LLM não configurada.");
+    }
+    text = await callOpenAICompatible(endpoint, apiKey, model, prompt);
+  }
 
   if (!text) {
     throw new Error("A IA não retornou capítulos válidos.");
@@ -113,14 +204,25 @@ async function generateChaptersWithGemini(apiKey, videoData) {
 }
 
 async function runChapterPipeline(tabId) {
-  const storage = await chrome.storage.local.get([STORAGE_KEY]);
-  const apiKey = storage[STORAGE_KEY]?.trim();
+  const storage = await chrome.storage.local.get(STORAGE_KEYS);
+  const provider = storage.llmProvider || "gemini";
+  const apiKey = (storage.llmApiKey || storage.geminiApiKey || "").trim();
+  const model = (storage.llmModel || DEFAULT_MODELS[provider] || "").trim();
+  const baseUrl = (storage.llmBaseUrl || "").trim();
 
-  if (!apiKey) {
+  if (provider !== "custom" && !apiKey) {
     return {
       ok: false,
       step: "extract",
-      error: "Chave de API do Gemini não configurada. Abra as configurações.",
+      error: "Chave de API não configurada. Abra as configurações (⚙️).",
+    };
+  }
+
+  if (provider === "custom" && !baseUrl) {
+    return {
+      ok: false,
+      step: "extract",
+      error: "URL do endpoint personalizado não configurada. Abra as configurações (⚙️).",
     };
   }
 
@@ -139,14 +241,6 @@ async function runChapterPipeline(tabId) {
     };
   }
 
-  if (!extractRes.data.transcript && !extractRes.data.description) {
-    return {
-      ok: false,
-      step: "extract",
-      error: "Este vídeo não possui transcrição ou legendas disponíveis.",
-    };
-  }
-
   if (!extractRes.data.transcript) {
     return {
       ok: false,
@@ -158,7 +252,10 @@ async function runChapterPipeline(tabId) {
   notifyPopup("generate", "loading", "Gerando capítulos com IA...");
   let chapters;
   try {
-    chapters = await generateChaptersWithGemini(apiKey, extractRes.data);
+    chapters = await generateChaptersWithLLM(
+      { provider, apiKey, model, baseUrl },
+      extractRes.data
+    );
   } catch (error) {
     return {
       ok: false,

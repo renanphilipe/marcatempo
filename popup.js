@@ -1,4 +1,9 @@
-const STORAGE_KEY = "geminiApiKey";
+const STORAGE_KEYS = [
+  "llmProvider",
+  "llmApiKey",
+  "llmBaseUrl",
+  "geminiApiKey",
+];
 const STEP_ORDER = ["extract", "generate", "comment", "done"];
 
 const settingsBtn = document.getElementById("settingsBtn");
@@ -74,11 +79,15 @@ async function initPopup() {
 
     activeTabId = tab.id;
 
-    const storage = await chrome.storage.local.get([STORAGE_KEY]);
-    if (!storage[STORAGE_KEY]) {
+    const storage = await chrome.storage.local.get(STORAGE_KEYS);
+    const hasApiKey = Boolean((storage.llmApiKey || storage.geminiApiKey || "").trim());
+    const isCustomWithUrl =
+      storage.llmProvider === "custom" && Boolean((storage.llmBaseUrl || "").trim());
+
+    if (!hasApiKey && !isCustomWithUrl) {
       generateBtn.disabled = true;
       pageNotice.textContent =
-        "Configure sua chave de API do Gemini nas configurações (⚙️) antes de continuar.";
+        "Configure seu provedor de IA e chave de API nas configurações (⚙️) antes de continuar.";
       pageNotice.hidden = false;
       return;
     }

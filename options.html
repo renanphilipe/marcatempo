@@ -17,30 +17,62 @@
     </header>
 
     <section class="card">
-      <h2>Chave de API do Google Gemini</h2>
+      <h2>Provedor de IA e Chave de API</h2>
       <p class="description">
-        Insira sua chave de API do Gemini para gerar capítulos e marcações de tempo automaticamente.
-        A chave é armazenada localmente no seu navegador (<code>chrome.storage.local</code>) e nunca é compartilhada.
+        Escolha qualquer provedor de LLM (Gemini, OpenAI, Claude, Groq, OpenRouter ou endpoint compatível com OpenAI) e insira sua chave de API.
+        Todos os dados são armazenados localmente no seu navegador (<code>chrome.storage.local</code>).
       </p>
 
       <form id="optionsForm" autocomplete="off">
-        <label for="apiKeyInput" class="label">Chave de API do Gemini</label>
-        <div class="input-group">
+        <div class="field">
+          <label for="providerSelect" class="label">Provedor de IA</label>
+          <select id="providerSelect">
+            <option value="gemini">Google Gemini</option>
+            <option value="openai">OpenAI (ChatGPT / GPT)</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="groq">Groq</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="custom">Personalizado (Compatível com OpenAI / Local)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="modelInput" class="label">Modelo</label>
           <input
-            type="password"
-            id="apiKeyInput"
-            placeholder="Cole sua chave de API aqui (ex: AIza...)"
+            type="text"
+            id="modelInput"
+            placeholder="Ex: gemini-3.5-flash-lite"
             required
           />
-          <button
-            type="button"
-            id="toggleVisibilityBtn"
-            class="icon-btn"
-            title="Mostrar ou ocultar chave"
-            aria-label="Mostrar ou ocultar chave"
-          >
-            👁️
-          </button>
+        </div>
+
+        <div id="customEndpointGroup" class="field" hidden>
+          <label for="baseUrlInput" class="label">URL do Endpoint (Chat Completions)</label>
+          <input
+            type="url"
+            id="baseUrlInput"
+            placeholder="Ex: https://api.deepseek.com/v1/chat/completions"
+          />
+        </div>
+
+        <div class="field">
+          <label for="apiKeyInput" class="label">Chave de API</label>
+          <div class="input-group">
+            <input
+              type="password"
+              id="apiKeyInput"
+              placeholder="Cole sua chave de API aqui"
+            />
+            <button
+              type="button"
+              id="toggleVisibilityBtn"
+              class="icon-btn"
+              title="Mostrar ou ocultar chave"
+              aria-label="Mostrar ou ocultar chave"
+            >
+              👁️
+            </button>
+          </div>
         </div>
 
         <div class="actions">
@@ -58,10 +90,8 @@
 
     <footer class="footer">
       <p>
-        Não tem uma chave? Obtenha gratuitamente no
-        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">
-          Google AI Studio
-        </a>.
+        Dica: no modo <strong>Personalizado</strong> você também pode usar APIs locais como Ollama
+        (<code>http://localhost:11434/v1/chat/completions</code>).
       </p>
     </footer>
   </main>
