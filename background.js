@@ -81,7 +81,7 @@ function buildChapterPrompt(videoData) {
     "2. Todos os timestamps devem estar em ordem cronológica crescente e NUNCA ultrapassar a duração total do vídeo.",
     "3. Use o formato padrão do YouTube: `MM:SS Título do Capítulo` (ou `HH:MM:SS Título do Capítulo`).",
     "4. Crie títulos objetivos, fiéis ao conteúdo da transcrição, sem inventar partes inexistentes.",
-    "5. Responda APENAS com o texto pronto para ser publicado como comentário no YouTube (pode incluir um cabeçalho curto como `📌 Capítulos:` na primeira linha).",
+    "5. Responda APENAS com o texto pronto para ser publicado como comentário no YouTube (pode incluir um cabeçalho curto como `📌 MarcaTempos:` na primeira linha).",
     "",
     `Título do vídeo: ${title || "Não informado"}`,
     `Duração total: ${durationFormatted}`,
