@@ -9,7 +9,7 @@ const STORAGE_KEYS = {
 const DEFAULT_MODELS = {
   gemini: "gemini-3.5-flash-lite",
   openai: "gpt-4o-mini",
-  anthropic: "claude-3-5-haiku-latest",
+  anthropic: "claude-haiku-4-5",
   groq: "openai/gpt-oss-120b",
   openrouter: "google/gemini-2.5-flash:free",
   custom: "deepseek-chat",
@@ -78,7 +78,12 @@ async function loadSavedConfig() {
     const savedKey = result[STORAGE_KEYS.apiKey] || result[STORAGE_KEYS.legacyGeminiKey] || "";
     apiKeyInput.value = savedKey;
 
-    modelInput.value = result[STORAGE_KEYS.model] || DEFAULT_MODELS[providerSelect.value];
+    const savedModel = result[STORAGE_KEYS.model];
+    modelInput.value =
+      !savedModel ||
+      (providerSelect.value === "anthropic" && savedModel === "claude-3-5-haiku-latest")
+        ? DEFAULT_MODELS[providerSelect.value]
+        : savedModel;
     baseUrlInput.value = result[STORAGE_KEYS.baseUrl] || "";
 
     updateProviderUI(false);

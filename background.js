@@ -9,7 +9,7 @@ const STORAGE_KEYS = [
 const DEFAULT_MODELS = {
   gemini: "gemini-3.5-flash-lite",
   openai: "gpt-4o-mini",
-  anthropic: "claude-3-5-haiku-latest",
+  anthropic: "claude-haiku-4-5",
   groq: "openai/gpt-oss-120b",
   openrouter: "google/gemini-2.5-flash:free",
   custom: "deepseek-chat",
@@ -126,6 +126,8 @@ async function callGemini(apiKey, model, prompt) {
 }
 
 async function callAnthropic(apiKey, model, prompt) {
+  const resolvedModel =
+    model === "claude-3-5-haiku-latest" ? DEFAULT_MODELS.anthropic : model;
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -135,7 +137,7 @@ async function callAnthropic(apiKey, model, prompt) {
       "anthropic-dangerous-direct-browser-access": "true",
     },
     body: JSON.stringify({
-      model,
+      model: resolvedModel,
       max_tokens: 8192,
       temperature: 0.3,
       messages: [{ role: "user", content: prompt }],
