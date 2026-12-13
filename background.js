@@ -272,6 +272,29 @@ async function publishChaptersToTab(tabId, chapters) {
   };
 }
 
+function buildMissingTranscriptMessage(videoData) {
+  const ctx = videoData?.context || {};
+  const duration = Number(ctx.durationSeconds || videoData?.durationSeconds || 0);
+  const hours = typeof ctx.hoursSincePublish === "number" ? ctx.hoursSincePublish : null;
+
+  if (ctx.isLive) {
+    return "Este vídeo ainda está ao vivo. As legendas costumam ficar disponíveis apenas após o encerramento e processamento da live pelo YouTube.";
+  }
+
+  if (ctx.isLiveContent && (hours === null || hours <= 48)) {
+    return "Live recente sem transcrição ainda. O YouTube pode levar de 15 min a algumas horas para gerar as legendas automáticas — tente novamente mais tarde.";
+  }
+
+  if (hours !== null && hours <= 24) {
+    if (duration >= 1800) {
+      return "Vídeo longo publicado recentemente e ainda sem legendas. O YouTube pode levar ~30 a 60 min (ou mais) para processar a transcrição — tente novamente depois.";
+    }
+    return "Vídeo publicado recentemente e ainda sem legendas. O YouTube costuma gerar legendas automáticas em ~5 a 15 min — tente novamente em breve.";
+  }
+
+  return "Este vídeo não possui transcrição/legendas disponíveis no YouTube (pode estar sem falas, em idioma não suportado ou com legendas desativadas).";
+}
+
 async function runChapterPipeline(tabId, options = {}) {
   const { autoPublish = true, videoUrl = "", videoTitle = "" } = options;
 
@@ -315,7 +338,7 @@ async function runChapterPipeline(tabId, options = {}) {
   }
 
   if (!extractRes.data.transcript) {
-    const error = "Não foi possível obter a transcrição/legendas com marcações de tempo deste vídeo.";
+    const error = buildMissingTranscriptMessage(extractRes.data);
     await notifyPopup(tabId, "extract", "error", error);
     return { ok: false, step: "extract", error };
   }

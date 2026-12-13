@@ -43,12 +43,14 @@ const previewBox = document.getElementById("previewBox");
 const chaptersPreview = document.getElementById("chaptersPreview");
 const copyBtn = document.getElementById("copyBtn");
 const publishBtn = document.getElementById("publishBtn");
+const retryBtn = document.getElementById("retryBtn");
 const videoTitleBanner = document.getElementById("videoTitleBanner");
 const videoTitleText = document.getElementById("videoTitleText");
 
 let activeTabId = null;
 let activeVideoUrl = "";
 let activeVideoTitle = "";
+let lastErrorStep = null;
 
 function openOptions() {
   chrome.runtime.openOptionsPage();
@@ -110,14 +112,20 @@ function setStepState(currentStep, state = "loading", customMessage = "") {
   if (state === "loading") {
     statusIndicator.className = "spinner";
     statusIndicator.textContent = "";
+    retryBtn.hidden = true;
+    lastErrorStep = null;
   } else if (state === "success" || state === "ready") {
     statusBox.classList.add("success");
     statusIndicator.className = "spinner done";
     statusIndicator.textContent = state === "ready" ? "📝" : "✅";
+    retryBtn.hidden = true;
+    lastErrorStep = null;
   } else if (state === "error") {
     statusBox.classList.add("error");
     statusIndicator.className = "spinner done";
     statusIndicator.textContent = "❌";
+    lastErrorStep = currentStep;
+    retryBtn.hidden = false;
   }
 }
 
@@ -135,6 +143,7 @@ function applyJobState(job) {
   const isLoading = job.state === "loading";
   generateBtn.disabled = isLoading;
   publishBtn.disabled = isLoading;
+  retryBtn.disabled = isLoading;
   updateGenerateButtonLabel(isLoading);
 
   if (job.chapters) {
@@ -249,6 +258,7 @@ generateBtn.addEventListener("click", async () => {
 
   generateBtn.disabled = true;
   publishBtn.disabled = true;
+  retryBtn.disabled = true;
   updateGenerateButtonLabel(true);
   previewBox.hidden = true;
   setStepState("extract", "loading", "Extraindo transcrição do vídeo...");
@@ -281,8 +291,17 @@ generateBtn.addEventListener("click", async () => {
   } finally {
     generateBtn.disabled = false;
     publishBtn.disabled = false;
+    retryBtn.disabled = false;
     updateGenerateButtonLabel(false);
   }
+});
+
+retryBtn.addEventListener("click", () => {
+  if (lastErrorStep === "comment" && chaptersPreview.value.trim()) {
+    publishBtn.click();
+    return;
+  }
+  generateBtn.click();
 });
 
 publishBtn.addEventListener("click", async () => {

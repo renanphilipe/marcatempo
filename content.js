@@ -353,6 +353,24 @@
     return playerResponse?.videoDetails?.shortDescription || "";
   }
 
+  function extractVideoContext(playerResponse, durationSeconds) {
+    const details = playerResponse?.videoDetails || {};
+    const microformat = playerResponse?.microformat?.playerMicroformatRenderer || {};
+    const publishDate = microformat.publishDate || microformat.uploadDate || "";
+    const parsedTime = publishDate ? Date.parse(publishDate) : NaN;
+    const hoursSincePublish = Number.isFinite(parsedTime)
+      ? Math.max(0, (Date.now() - parsedTime) / 3600000)
+      : null;
+
+    return {
+      isLive: Boolean(details.isLive),
+      isLiveContent: Boolean(details.isLiveContent),
+      publishDate,
+      hoursSincePublish,
+      durationSeconds,
+    };
+  }
+
   async function handleExtractVideoData() {
     const { playerResponse, apiKey } = await fetchPlayerContext();
     const title = extractTitle(playerResponse);
@@ -363,6 +381,7 @@
       (videoEl && Number.isFinite(videoEl.duration) ? Math.floor(videoEl.duration) : 0) ||
       Number(playerResponse?.videoDetails?.lengthSeconds || 0);
 
+    let activePlayer = playerResponse;
     let transcript = "";
     const webTracks = playerResponse?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
     if (webTracks?.length) {
@@ -371,6 +390,7 @@
 
     if (!transcript) {
       const androidPlayer = await fetchInnertubePlayer(getVideoId(), apiKey);
+      if (androidPlayer) activePlayer = androidPlayer;
       const androidTracks = androidPlayer?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
       if (androidTracks?.length) {
         transcript = await fetchTranscriptFromTracks(androidTracks);
@@ -388,6 +408,7 @@
         description,
         durationSeconds,
         transcript,
+        context: extractVideoContext(activePlayer || playerResponse, durationSeconds),
       },
     };
   }

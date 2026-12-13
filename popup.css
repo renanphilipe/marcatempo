@@ -307,6 +307,29 @@ body {
   color: var(--success);
 }
 
+.retry-btn {
+  width: 100%;
+  margin-top: 10px;
+  background-color: #282828;
+  color: var(--text);
+  border: 1px solid #3c3c3c;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.retry-btn:hover:not(:disabled) {
+  background-color: #363636;
+}
+
+.retry-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .preview-box {
   margin-top: 12px;
   background-color: var(--surface);
