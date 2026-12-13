@@ -23,13 +23,40 @@ const OPENAI_COMPATIBLE_ENDPOINTS = {
 
 const MAX_TRANSCRIPT_CHARS = 120000;
 
-function notifyPopup(step, state, text) {
+function jobStorageKey(tabId) {
+  return `job:${tabId}`;
+}
+
+async function getTabJobState(tabId) {
+  if (!tabId || !chrome.storage?.session) return null;
+  const key = jobStorageKey(tabId);
+  const result = await chrome.storage.session.get(key).catch(() => ({}));
+  return result[key] || null;
+}
+
+async function setTabJobState(tabId, patch) {
+  if (!tabId || !chrome.storage?.session) return null;
+  const key = jobStorageKey(tabId);
+  const current = await getTabJobState(tabId);
+  const next = {
+    ...(current || { tabId }),
+    ...patch,
+    updatedAt: Date.now(),
+  };
+  await chrome.storage.session.set({ [key]: next }).catch(() => {});
+  return next;
+}
+
+async function notifyPopup(tabId, step, state, text, extra = {}) {
+  await setTabJobState(tabId, { step, state, text, ...extra });
   chrome.runtime
     .sendMessage({
       action: "STATUS_UPDATE",
+      tabId,
       step,
       state,
       text,
+      ...extra,
     })
     .catch(() => {
       // Popup pode estar fechado; ignora erro de entrega
@@ -210,7 +237,52 @@ async function generateChaptersWithLLM(config, videoData) {
   return text;
 }
 
-async function runChapterPipeline(tabId) {
+async function publishChaptersToTab(tabId, chapters) {
+  if (!chapters || !chapters.trim()) {
+    const error = "Nenhum capítulo para publicar.";
+    await notifyPopup(tabId, "comment", "error", error, { chapters: chapters || "" });
+    return { ok: false, step: "comment", error, chapters: chapters || "" };
+  }
+
+  await notifyPopup(tabId, "comment", "loading", "Publicando comentário no YouTube...", {
+    chapters,
+  });
+  await ensureContentScript(tabId);
+
+  const commentRes = await chrome.tabs.sendMessage(tabId, {
+    action: "POST_COMMENT",
+    commentText: chapters,
+  });
+
+  if (!commentRes?.ok) {
+    const error = commentRes?.error || "Não foi possível publicar o comentário.";
+    await notifyPopup(tabId, "comment", "error", error, { chapters });
+    return {
+      ok: false,
+      step: "comment",
+      error,
+      chapters,
+    };
+  }
+
+  await notifyPopup(tabId, "done", "success", "Concluído!", { chapters });
+  return {
+    ok: true,
+    chapters,
+  };
+}
+
+async function runChapterPipeline(tabId, options = {}) {
+  const { autoPublish = true, videoUrl = "", videoTitle = "" } = options;
+
+  await setTabJobState(tabId, {
+    tabId,
+    videoUrl,
+    videoTitle,
+    autoPublish,
+    chapters: "",
+  });
+
   const storage = await chrome.storage.local.get(STORAGE_KEYS);
   const provider = storage.llmProvider || "gemini";
   const apiKey = (storage.llmApiKey || storage.geminiApiKey || "").trim();
@@ -218,22 +290,18 @@ async function runChapterPipeline(tabId) {
   const baseUrl = (storage.llmBaseUrl || "").trim();
 
   if (provider !== "custom" && !apiKey) {
-    return {
-      ok: false,
-      step: "extract",
-      error: "Chave de API não configurada. Abra as configurações (⚙️).",
-    };
+    const error = "Chave de API não configurada. Abra as configurações (⚙️).";
+    await notifyPopup(tabId, "extract", "error", error);
+    return { ok: false, step: "extract", error };
   }
 
   if (provider === "custom" && !baseUrl) {
-    return {
-      ok: false,
-      step: "extract",
-      error: "URL do endpoint personalizado não configurada. Abra as configurações (⚙️).",
-    };
+    const error = "URL do endpoint personalizado não configurada. Abra as configurações (⚙️).";
+    await notifyPopup(tabId, "extract", "error", error);
+    return { ok: false, step: "extract", error };
   }
 
-  notifyPopup("extract", "loading", "Extraindo transcrição do vídeo...");
+  await notifyPopup(tabId, "extract", "loading", "Extraindo transcrição do vídeo...");
   await ensureContentScript(tabId);
 
   const extractRes = await chrome.tabs.sendMessage(tabId, {
@@ -241,22 +309,18 @@ async function runChapterPipeline(tabId) {
   });
 
   if (!extractRes?.ok || !extractRes.data) {
-    return {
-      ok: false,
-      step: "extract",
-      error: extractRes?.error || "Falha ao extrair os dados do vídeo.",
-    };
+    const error = extractRes?.error || "Falha ao extrair os dados do vídeo.";
+    await notifyPopup(tabId, "extract", "error", error);
+    return { ok: false, step: "extract", error };
   }
 
   if (!extractRes.data.transcript) {
-    return {
-      ok: false,
-      step: "extract",
-      error: "Não foi possível obter a transcrição/legendas com marcações de tempo deste vídeo.",
-    };
+    const error = "Não foi possível obter a transcrição/legendas com marcações de tempo deste vídeo.";
+    await notifyPopup(tabId, "extract", "error", error);
+    return { ok: false, step: "extract", error };
   }
 
-  notifyPopup("generate", "loading", "Gerando capítulos com IA...");
+  await notifyPopup(tabId, "generate", "loading", "Gerando capítulos com IA...");
   let chapters;
   try {
     chapters = await generateChaptersWithLLM(
@@ -264,48 +328,71 @@ async function runChapterPipeline(tabId) {
       extractRes.data
     );
   } catch (error) {
-    return {
-      ok: false,
-      step: "generate",
-      error: error.message || "Erro ao gerar capítulos com a IA.",
-    };
+    const errMsg = error.message || "Erro ao gerar capítulos com a IA.";
+    await notifyPopup(tabId, "generate", "error", errMsg);
+    return { ok: false, step: "generate", error: errMsg };
   }
 
-  notifyPopup("comment", "loading", "Publicando comentário no YouTube...");
-  const commentRes = await chrome.tabs.sendMessage(tabId, {
-    action: "POST_COMMENT",
-    commentText: chapters,
-  });
-
-  if (!commentRes?.ok) {
+  if (!autoPublish) {
+    await notifyPopup(tabId, "generate", "ready", "Capítulos prontos para revisão!", {
+      chapters,
+    });
     return {
-      ok: false,
-      step: "comment",
-      error: commentRes?.error || "Não foi possível publicar o comentário.",
+      ok: true,
+      pendingPublish: true,
       chapters,
     };
   }
 
-  notifyPopup("done", "success", "Concluído!");
-  return {
-    ok: true,
-    chapters,
-  };
+  return publishChaptersToTab(tabId, chapters);
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.action === "START_CHAPTER_GENERATION") {
-    runChapterPipeline(message.tabId)
+    runChapterPipeline(message.tabId, {
+      autoPublish: message.autoPublish !== false,
+      videoUrl: message.videoUrl || "",
+      videoTitle: message.videoTitle || "",
+    })
       .then(sendResponse)
-      .catch((error) => {
+      .catch(async (error) => {
         console.error("MarcaTempo pipeline error:", error);
+        const errMsg = error?.message || "Erro inesperado ao processar o vídeo.";
+        await notifyPopup(message.tabId, "extract", "error", errMsg);
         sendResponse({
           ok: false,
           step: "extract",
-          error: error?.message || "Erro inesperado ao processar o vídeo.",
+          error: errMsg,
         });
       });
     return true;
   }
+
+  if (message?.action === "PUBLISH_CHAPTERS") {
+    publishChaptersToTab(message.tabId, message.chapters)
+      .then(sendResponse)
+      .catch(async (error) => {
+        console.error("MarcaTempo publish error:", error);
+        const errMsg = error?.message || "Erro inesperado ao publicar o comentário.";
+        await notifyPopup(message.tabId, "comment", "error", errMsg, {
+          chapters: message.chapters || "",
+        });
+        sendResponse({
+          ok: false,
+          step: "comment",
+          error: errMsg,
+          chapters: message.chapters || "",
+        });
+      });
+    return true;
+  }
+
+  if (message?.action === "GET_JOB_STATE") {
+    getTabJobState(message.tabId)
+      .then((job) => sendResponse({ ok: true, job }))
+      .catch(() => sendResponse({ ok: false, job: null }));
+    return true;
+  }
+
   return false;
 });

@@ -27,12 +27,24 @@
     </header>
 
     <main class="content">
-      <p id="pageNotice" class="notice" hidden></p>
+      <div id="providerBadge" class="provider-badge" hidden></div>
+
+      <div id="pageNotice" class="notice" hidden>
+        <p id="pageNoticeText"></p>
+        <button id="noticeActionBtn" type="button" class="notice-btn" hidden>
+          Configurar provedor e chave
+        </button>
+      </div>
 
       <button id="generateBtn" class="btn-generate" disabled>
         <span class="btn-icon">▶</span>
         <span id="generateBtnText">Gerar e Comentar Tempos</span>
       </button>
+
+      <label class="toggle-row" for="autoPublishToggle">
+        <input type="checkbox" id="autoPublishToggle" checked />
+        <span>Publicar automaticamente no YouTube</span>
+      </label>
 
       <div id="videoTitleBanner" class="video-title-banner" hidden>
         <span class="video-title-label">Gerando para:</span>
@@ -54,10 +66,18 @@
 
       <section id="previewBox" class="preview-box" hidden>
         <div class="preview-header">
-          <span>Capítulos gerados</span>
-          <button id="copyBtn" class="copy-btn" title="Copiar capítulos">Copiar</button>
+          <span>Capítulos gerados (editável)</span>
+          <button id="copyBtn" type="button" class="copy-btn" title="Copiar capítulos">Copiar</button>
         </div>
-        <pre id="chaptersPreview" class="chapters-preview"></pre>
+        <textarea
+          id="chaptersPreview"
+          class="chapters-preview"
+          rows="8"
+          aria-label="Capítulos gerados"
+        ></textarea>
+        <button id="publishBtn" type="button" class="btn-publish" hidden>
+          Publicar no YouTube
+        </button>
       </section>
     </main>
   </div>
